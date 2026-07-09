@@ -13,16 +13,16 @@ public class ResultTests
     [Fact]
     public void DefaultConstructor_ShouldBeSuccessful()
     {
-        var result = new Result();
+        var result = new Result(ResultStatus.Success);
 
         Assert.True(result.IsSuccessful);
         Assert.Empty(result.Errors);
     }
 
     [Fact]
-    public void Constructor_WithIsSuccessfulFalse_ShouldBeUnsuccessful()
+    public void Constructor_WithResultStatusFail_ShouldBeUnsuccessful()
     {
-        var result = new Result(false);
+        var result = new Result(ResultStatus.Fail);
 
         Assert.False(result.IsSuccessful);
         Assert.Empty(result.Errors);
@@ -57,21 +57,13 @@ public class ResultTests
     }
 
     [Fact]
-    public void IsSuccessful_ShouldBeFalse_IfErrorsExist_EvenIfFlagTrue()
-    {
-        var result = new Result(true);
-        result.Errors.Add("Error");
-
-        Assert.False(result.IsSuccessful);
-    }
-
-    [Fact]
     public void StaticSuccessful_ShouldReturnSuccessfulResult()
     {
         var result = Result.Successful();
 
         Assert.True(result.IsSuccessful);
         Assert.Empty(result.Errors);
+        Assert.Equal(string.Empty, result.Error);
     }
 
     [Fact]
@@ -110,13 +102,13 @@ public class ResultOfTTests
     [Fact]
     public void DefaultConstructor_ShouldBeSuccessful()
     {
-        var result = new Result<int>();
+        var result = new Result<int>(ResultStatus.Success);
 
         Assert.True(result.IsSuccessful);
         Assert.Empty(result.Errors);
         Assert.Equal(default(int), result.Data);
 
-        var null_result = new Result<int?>();
+        var null_result = new Result<int?>(ResultStatus.Success);
         Assert.Null(null_result.Data);
     }
 
@@ -124,16 +116,27 @@ public class ResultOfTTests
     public void Constructor_WithData_ShouldSetData()
     {
         var expectedData = 42;
-        var result = new Result<int>(expectedData);
+        var result = new Result<int>(ResultStatus.Success, expectedData);
 
         Assert.True(result.IsSuccessful);
         Assert.Equal(expectedData, result.Data);
     }
 
     [Fact]
+    public void Constructor_WithFailStatusAndData_ShouldSetDataAndBeUnsuccessful()
+    {
+        var expectedData = 7;
+        var result = new Result<int>(ResultStatus.Fail, expectedData);
+
+        Assert.False(result.IsSuccessful);
+        Assert.Equal(expectedData, result.Data);
+        Assert.Empty(result.Errors);
+    }
+
+    [Fact]
     public void Constructor_WithIsSuccessfulFalse_ShouldBeUnsuccessful()
     {
-        var result = new Result<int>(false);
+        var result = new Result<int>(ResultStatus.Fail);
 
         Assert.False(result.IsSuccessful);
     }
@@ -146,6 +149,21 @@ public class ResultOfTTests
         var result = new Result<int>(expectedErrors);
         Assert.False(result.IsSuccessful);
         Assert.Equal(expectedErrors, result.Errors);
+    }
+
+    [Fact]
+    public void Constructor_WithError_ShouldBeUnsuccessfulWithSuppliedData()
+    {
+        var expectedError = "Error occurred";
+        var result = new Result<int>(expectedError);
+
+        Assert.False(result.IsSuccessful);
+        Assert.Equal(default(int), result.Data);
+
+        int expectedData = 1;
+        result = new Result<int>(expectedError, expectedData);
+        Assert.False(result.IsSuccessful);
+        Assert.Equal(expectedData, result.Data);
     }
 
     [Fact]
@@ -184,6 +202,8 @@ public class ResultOfTTests
         Assert.False(result.IsSuccessful);
         Assert.Single(result.Errors);
         Assert.Equal(expectedError, result.Error);
+        Assert.Equal(expectedError, result.Errors[0]);
+        Assert.Equal(default(int), result.Data);
     }
 
     [Fact]
@@ -195,5 +215,41 @@ public class ResultOfTTests
 
         Assert.False(result.IsSuccessful);
         Assert.Equal(expectedErrors, result.Errors);
+    }
+
+    [Fact]
+    public void StaticFailedWithData_ShouldSetDataAndBeUnsuccessful()
+    {
+        var expectedData = 99;
+        var result = Result<int>.Failed(expectedData);
+
+        Assert.False(result.IsSuccessful);
+        Assert.Equal(expectedData, result.Data);
+        Assert.Empty(result.Errors);
+    }
+
+    [Fact]
+    public void StaticFailedWithErrorAndData_ShouldSetDataAndError()
+    {
+        var expectedError = "Failure";
+        var expectedData = 5;
+        var result = Result<int>.Failed(expectedError, expectedData);
+
+        Assert.False(result.IsSuccessful);
+        Assert.Single(result.Errors);
+        Assert.Equal(expectedError, result.Error);
+        Assert.Equal(expectedData, result.Data);
+    }
+
+    [Fact]
+    public void StaticFailedWithErrorListAndData_ShouldSetDataAndErrors()
+    {
+        var expectedErrors = new List<string> { "Err1", "Err2" };
+        var expectedData = 5;
+        var result = Result<int>.Failed(expectedErrors, expectedData);
+
+        Assert.False(result.IsSuccessful);
+        Assert.Equal(expectedErrors, result.Errors);
+        Assert.Equal(expectedData, result.Data);
     }
 }

@@ -7,51 +7,44 @@ namespace Wlvyr.Common;
 
 public class Result
 {
-    protected bool _isSuccessful = true;
+    protected ResultStatus _status = ResultStatus.Fail;
+    protected List<string> _errors = new();
 
-    public Result() { }
-
-    public Result(bool isSuccessful)
+    public Result(ResultStatus status)
     {
-        _isSuccessful = isSuccessful;
+        _status = status;
     }
 
-    public Result(string error)
+    public Result(string error) : this(ResultStatus.Fail)
     {
-        this.Errors.Add(error);
+        this._errors.Add(error);
     }
 
-    public Result(List<string> errors)
+    public Result(List<string> errors) : this(ResultStatus.Fail)
     {
-        this.Errors = errors;
+        this._errors = errors;
     }
 
-    public List<string> Errors { get; protected set; } = new List<string>();
+    public IReadOnlyList<string> Errors => _errors;
 
-    public bool IsSuccessful => _isSuccessful && !this.Errors.Any();
+    public bool IsSuccessful => _status == ResultStatus.Success && !this.Errors.Any();
 
     public string Error
     {
         get
         {
-            return this.GetError();
+            return string.Join(", ", this.Errors);
         }
-    }
-
-    public string GetError()
-    {
-        return string.Join(", ", this.Errors);
     }
 
     public static Result Successful()
     {
-        return new Result();
+        return new Result(ResultStatus.Success);
     }
 
     public static Result Failed()
     {
-        var r = new Result(isSuccessful: false);
-        return r;
+        return new Result(ResultStatus.Fail);
     }
 
     public static Result Failed(string error)
@@ -67,41 +60,43 @@ public class Result
 
 public class Result<T> : Result
 {
-    public Result() { }
-
-    public Result(T? data)
+    public Result(ResultStatus status, T? data = default) : base(status)
     {
         this.Data = data;
     }
 
-    public Result(bool isSuccessful)
+    public Result(ResultStatus status) : base(status) { }
+
+    public Result(List<string> errors, T? data = default) : base(errors)
     {
-        _isSuccessful = isSuccessful;
+        this.Data = data;
     }
 
-    public Result(List<string> errors)
+    public Result(string error, T? data = default) : base(error)
     {
-        this.Errors = errors;
+        this.Data = data;
     }
-
-    public Result(string error) : base(error) { }
 
     public T? Data { get; init; }
 
     public new static Result<T> Successful()
     {
-        return new Result<T>();
+        return new Result<T>(ResultStatus.Success);
     }
 
     public static Result<T> Successful(T data)
     {
-        return new Result<T>(data);
+        return new Result<T>(ResultStatus.Success, data);
     }
 
     public new static Result<T> Failed()
     {
-        var r = new Result<T>(isSuccessful: false);
-        return r;
+        return new Result<T>(ResultStatus.Fail);
+    }
+
+    public static Result<T> Failed(T data)
+    {
+        return new Result<T>(ResultStatus.Fail, data);
     }
 
     public new static Result<T> Failed(string error)
@@ -112,5 +107,15 @@ public class Result<T> : Result
     public new static Result<T> Failed(List<string> errors)
     {
         return new Result<T>(errors);
+    }
+
+    public static Result<T> Failed(string error, T data)
+    {
+        return new Result<T>(error, data);
+    }
+
+    public static Result<T> Failed(List<string> errors, T data)
+    {
+        return new Result<T>(errors, data);
     }
 }

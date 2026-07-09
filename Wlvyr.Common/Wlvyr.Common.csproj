@@ -17,8 +17,10 @@
     <PackageId>Wlvyr.Common</PackageId>
     <Authors>wlvyr</Authors>
     <Description>This library aids in common project steps such (e.g. DI bootstrap).</Description>
-    <Version>0.2.4</Version>
+    <Version>0.3.0</Version>
     <PackageReleaseNotes>
+      - **0.3.0**: Result/Result&lt;T&gt; breaking changes
+        - Replaced success flag with ResultStatus; removed parameterless/bool constructors
       - **0.2.4**: Updated project metadata
       - **0.2.3**: Mapper 
         - MappingExtensions.CreateMapperConfigs now allows IAppSettings to be included
