@@ -10,7 +10,7 @@
   - 📘 [README](Wlvyr.Common/README.md)
 
 - **Wlvyr.Common.Interface**
-  - A lightweight library containing only the interfaces used by Wlvyr.Common. This allows projects that depend solely on interface contracts to avoid referencing the full Wlvyr.Common library.
+  - Wlvyr.Common.Interface is a library that contains the interfaces of Wlvyr.Common and their supporting types, enabling projects to depend on those contracts without depending on Wlvyr.Common itself.
   - 📦 [Install via NuGet](https://www.nuget.org/packages/Wlvyr.Common.Interface/)
   - 📘 [README](Wlvyr.Common.Interface/README.md)
 

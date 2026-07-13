@@ -1,6 +1,6 @@
 # Wlvyr.Common.Interface
 
-Wlvyr.Common.Interface is a library that contains only interfaces used in Wlvyr.Common, aiming to decouple Wlvyr.Common from projects that only require the interfaces.
+Wlvyr.Common.Interface is a library that contains the interfaces of Wlvyr.Common and their supporting types, enabling projects to depend on those contracts without depending on Wlvyr.Common itself.
 
 ## Dependency Injection
 

@@ -1,6 +1,6 @@
 # Wlvyr.Common
 
-Wlvyr.Common is a library created to aid in common project setup.
+ Wlvyr.Common is a library of common utilities and types used across projects.
 
 ## Dependency Injection
 

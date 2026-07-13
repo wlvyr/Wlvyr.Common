@@ -114,23 +114,23 @@ var dbConfigProviderBuilder = new DatabaseConfigProviderBuilder(appSettings);
 // Something like this...
 dbConfigProviderBuilder
                 .SetDefaultConnectionName("DefaultConnectionName")
-                .SetDefaultConnectionFactory((conn)=> new SqlConnection(conn))
+                .SetDefaultConnectionFactory((conn) => new SqlConnection(conn))
                 .SetDefaultExecutorKind(ExecutorKind.StoredProc)
                 
                 // Override default ExecutorKind for specific mappings.
-                .AddExecutorMapping(new(){
-                    {typeof(SomeStoredProcRepository), ExecutorKind.StoredProc }
+                .AddExecutorMapping(new() {
+                    { typeof(SomeStoredProcRepository), ExecutorKind.Default }
                 })
 
                 // Override default ConnectionName for specific mappings.
                 .AddConnectionNameMappings(new() {
-                    {typeof(SomeRepository), "CustomConnectionname" }
+                    { typeof(SomeRepository), "CustomConnectionname" }
                 })
 
                 // Override default ConnectionFactory for specific mappings.
                 .AddConnectionFactoryMappings(new() {
                     // just an example of a repository using a different ADO.NET provider
-                    // {typeof(SomeRepository), (conn)=> new PostGressConnection(conn) }
+                    { typeof(SomeRepository2), (conn) => new PostGressConnection(conn) }
                 });
 
 var dbConfigProvider = dbConfigProviderBuilder.Build();
