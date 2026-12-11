@@ -1,0 +1,75 @@
+# once detect and publish is going to be used, use [test, detect, publish]
+# an uncomment the whole steps of detect and publish.
+stages: [test, detect, publish]
+
+default:
+  image: mcr.microsoft.com/dotnet/sdk:latest
+
+test:
+  stage: test
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master"
+  before_script:
+    - curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
+    - bash /tmp/dotnet-install.sh --channel 10.0 --runtime dotnet --install-dir /usr/share/dotnet
+    - dotnet --list-runtimes
+  script:
+    - dotnet restore
+    - dotnet build -c Release --no-restore
+    # Integration tests excluded for now; remove the filter to re-enable
+    - dotnet test -c Release --no-build --filter "FullyQualifiedName!~Tests.Integration"
+
+detect:
+  stage: detect
+  rules:
+    - if: $CI_COMMIT_BRANCH == "master"
+  script:
+    - bash scripts/detect-releases.sh > releases.txt
+    - echo "Packages to release:"; cat releases.txt
+  artifacts:
+    paths: [releases.txt]
+
+publish:
+  stage: publish
+  needs: [detect]
+  rules:
+    - if: $CI_COMMIT_BRANCH == "master"
+      when: manual
+      allow_failure: true
+  id_tokens:
+    NUGET_ID_TOKEN:
+      aud: "https://www.nuget.org"
+  variables:
+    NUGET_TOKEN_ENDPOINT: "https://www.nuget.org/api/v2/token"
+    NUGET_SOURCE: "https://www.nuget.org/api/v2/package"
+  script:
+    - if [ ! -s releases.txt ]; then echo "Nothing to release"; exit 0; fi
+    - |
+      while IFS='|' read -r proj id ver; do
+        dotnet pack "$proj" -c Release -o artifacts </dev/null
+      done < releases.txt
+    
+    # --- PUSH DISABLED: uncomment on whichever platform should publish ---
+    # (needs the CI/CD variable NUGET_USERNAME = your nuget.org profile name)
+    # - apt-get update && apt-get install -y jq
+    # - |
+    #   RESPONSE=$(curl -s -X POST "$NUGET_TOKEN_ENDPOINT" \
+    #     -H "Content-Type: application/json" \
+    #     -H "Authorization: Bearer $NUGET_ID_TOKEN" \
+    #     -d "{\"username\": \"$NUGET_USERNAME\", \"tokenType\": \"ApiKey\"}")
+    #   API_KEY=$(echo "$RESPONSE" | jq -r '.apiKey')
+    # - dotnet nuget push "./artifacts/*.nupkg" -s "$NUGET_SOURCE" -k "$API_KEY" --skip-duplicate
+    
+    # --- Create tags on GitLab (needs masked CI/CD variable TAG_TOKEN) ---
+    - |
+      REMOTE="https://oauth2:${TAG_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
+      while IFS='|' read -r proj id ver; do
+        tag="$id-v$ver"
+        if git ls-remote --exit-code --tags "$REMOTE" "refs/tags/$tag" >/dev/null 2>&1; then
+          echo "Tag $tag already exists, skipping"
+        else
+          git tag "$tag"
+          git push "$REMOTE" "refs/tags/$tag"
+        fi
+      done < releases.txt

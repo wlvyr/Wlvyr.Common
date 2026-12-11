@@ -1,0 +1,92 @@
+name: Release
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            10.0.x
+      - run: dotnet restore
+      - run: dotnet build -c Release --no-restore
+      - run: dotnet test -c Release --no-build --filter "FullyQualifiedName!~Tests.Integration"
+
+  detect:
+    needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      has_releases: ${{ steps.detect.outputs.has_releases }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            10.0.x
+      - id: detect
+        run: |
+          releases=$(bash scripts/detect-releases.sh)
+          echo "Packages to release:"; echo "$releases"
+          if [ -n "$releases" ]; then
+            echo "has_releases=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_releases=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  publish:
+    needs: detect
+    if: needs.detect.outputs.has_releases == 'true'
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      id-token: write
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            10.0.x
+
+      - name: Pack changed packages
+        run: |
+          bash scripts/detect-releases.sh > releases.txt
+          while IFS='|' read -r proj id ver; do
+            dotnet pack "$proj" -c Release -o artifacts </dev/null
+          done < releases.txt
+
+      # --- PUSH DISABLED: uncomment on whichever platform should publish ---
+      - name: NuGet login (OIDC -> temp API key)
+        uses: NuGet/login@v1
+        id: login
+        with:
+          user: ${{ secrets.NUGET_USER }}
+      
+      - name: Push to nuget.org
+        run: >
+          dotnet nuget push "artifacts/*.nupkg"
+          --api-key ${{ steps.login.outputs.NUGET_API_KEY }}
+          --source https://api.nuget.org/v3/index.json
+          --skip-duplicate
+      
+      # If creating tags on publish to mark 
+      # version git commit.
+      # - name: Tag released commits
+      #   run: |
+      #     git fetch --tags --quiet
+      #     while IFS='|' read -r proj id ver; do
+      #       tag="$id-v$ver"
+      #       if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+      #         echo "Tag $tag already exists, skipping"
+      #       else
+      #         git tag "$tag"
+      #         git push origin "$tag"
+      #       fi
+      #     done < releases.txt
