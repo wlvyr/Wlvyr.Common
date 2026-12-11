@@ -10,15 +10,16 @@
   </ItemGroup>
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
 
     <PackageId>Wlvyr.Common</PackageId>
     <Authors>wlvyr</Authors>
     <Description>This library aids in common project steps such (e.g. DI bootstrap).</Description>
-    <Version>0.3.0</Version>
+    <Version>0.3.1</Version>
     <PackageReleaseNotes>
+      - **0.3.1**: Target framework updated to net10.0
       - **0.3.0**: Result/Result&lt;T&gt; breaking changes
         - Replaced success flag with ResultStatus; removed parameterless/bool constructors
       - **0.2.4**: Updated project metadata

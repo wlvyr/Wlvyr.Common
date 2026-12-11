@@ -1,15 +1,16 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
 
     <PackageId>Wlvyr.Common.Security.Vault.HashiCorp</PackageId>
     <Authors>wlvyr</Authors>
     <Description>Securely loads secrets from HashiCorp Vault into .NET configuration via IConfigurationBuilder.</Description>
-    <Version>0.1.1</Version>
+    <Version>0.1.2</Version>
     <PackageReleaseNotes>
+       - **0.1.2**: Target framework updated to net10.0
        - **0.1.1**: Updated project metadata
        - **0.1.0**: Initial Wlvyr.Common.Security.Vault.HashiCorp
          - Adds HashiCorpVaultConfigurationProvider to integrate HashiCorp Vault with .NET configuration.

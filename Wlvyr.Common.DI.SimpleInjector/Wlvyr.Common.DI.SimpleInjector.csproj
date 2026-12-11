@@ -10,15 +10,16 @@
   </ItemGroup>
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
 
     <PackageId>Wlvyr.Common.DI.SimpleInjector</PackageId>
     <Authors>wlvyr</Authors>
     <Description>A helper library that simplifies common setup patterns and configurations for the SimpleInjector dependency injection container.</Description>
-    <Version>0.2.2</Version>
+    <Version>0.2.3</Version>
     <PackageReleaseNotes>
+       - **0.2.3**: Target framework updated to net10.0
        - **0.2.2**: Bumped Wlvyr.Common dependency to 0.3.0
        - **0.2.1**: Updated project metadata and documentation
        - **0.2.0**: Added SimpleInjectorBootstrapFactory.CreateBootstrap to simplify bootstrap creation process.

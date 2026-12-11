@@ -1,15 +1,16 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
 
     <PackageId>Wlvyr.Common.Data</PackageId>
     <Authors>wlvyr</Authors>
     <Description>Wlvyr.Common.Data is a reusable library that provides an ADO.NET-agnostic abstraction for executing database operations.</Description>
-    <Version>0.1.2</Version>
+    <Version>0.1.3</Version>
     <PackageReleaseNotes>
+       - **0.1.3**: Target framework updated to net10.0
        - **0.1.2**: Updated project metadata and documentation
        - **0.1.1**: DatabaseExecutorFactory now throws exception when argument is null.
     </PackageReleaseNotes>

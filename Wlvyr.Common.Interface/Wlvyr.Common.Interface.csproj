@@ -1,15 +1,16 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
 
     <PackageId>Wlvyr.Common.Interface</PackageId>
     <Authors>wlvyr</Authors>
     <Description>This library provides an interface for configuring common steps (e.g. DI configuration) separating configuration and bootstrap from Wlvyr.Common.</Description>
-    <Version>0.2.1</Version>
+    <Version>0.2.2</Version>
     <PackageReleaseNotes>
+      - **0.2.2**: Target framework updated to net10.0
       - **0.2.1**: Updated project metadata and documentation
       - **0.2.0**: 
         - Added AppEnvironment enum, used by IAppSettings
