@@ -1,0 +1,102 @@
+# Job names start with "dotnet-" so they stay unique when several language pipelines are included.
+# "prepare" is used by the javascript and python pipelines.
+stages: [prepare, test, detect, publish, deploy]
+
+default:
+  image: mcr.microsoft.com/dotnet/sdk:latest
+
+dotnet-test:
+  stage: test
+  rules:
+    # Merge requests: run the tests only for merge requests into develop or master.
+    # - To test merge requests into every branch, remove the "&& (...)" part.
+    # - With "Pipelines must succeed" on (Settings > Merge requests), a merge request without
+    #   a pipeline cannot merge. Merge requests into other branches then cannot merge either,
+    #   unless the optional merge-request-no-tests job in .gitlab-ci.yml is uncommented.
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" && ($CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "develop" || $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "master")
+    
+    - if: $CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "master"
+  
+  before_script:
+    - curl -fsSL https://dot.net/v1/dotnet-install.sh -o /tmp/dotnet-install.sh
+    
+    # add as many runtime as needed by your project. just change the --channel X.X per line.
+    - bash /tmp/dotnet-install.sh --channel 10.0 --runtime dotnet --install-dir /usr/share/dotnet
+    
+    - dotnet --list-runtimes
+  script:
+    - dotnet restore
+    - dotnet build -c Release --no-restore
+    # Integration tests excluded for now; remove the filter to re-enable
+    - dotnet test -c Release --no-build --filter "FullyQualifiedName!~Tests.Integration"
+
+dotnet-detect:
+  stage: detect
+  needs: [dotnet-test]
+  rules:
+    - if: $CI_COMMIT_BRANCH == "master"
+  script:
+    - bash scripts/dotnet-detect-releases.sh publish > publish.txt
+    # Deploy detection asks GitLab whether the deploy tag exists. The job token can read the repository (it cannot push).
+    - TAG_REMOTE="https://gitlab-ci-token:${CI_JOB_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git" bash scripts/dotnet-detect-releases.sh deploy > deploy.txt
+    - echo "Packages to publish:"; cat publish.txt
+    - echo "Applications to deploy:"; cat deploy.txt
+  artifacts:
+    paths: [publish.txt, deploy.txt]
+
+# ===== LIBRARY: publish (NuGet) =====
+# Keep for libraries and "both". Delete for application-only repositories.
+dotnet-publish:
+  stage: publish
+  needs: [dotnet-detect]
+  rules:
+    - if: $CI_COMMIT_BRANCH == "master"
+      when: manual
+      allow_failure: true
+  id_tokens:
+    NUGET_ID_TOKEN:
+      aud: "https://www.nuget.org"
+  variables:
+    NUGET_TOKEN_ENDPOINT: "https://www.nuget.org/api/v2/token"
+    NUGET_SOURCE: "https://www.nuget.org/api/v2/package"
+  script:
+    - if [ ! -s publish.txt ]; then echo "Nothing to publish"; exit 0; fi
+    - |
+      set -e
+      while IFS='|' read -r path id ver; do
+        dotnet pack "$path" -c Release -o artifacts </dev/null
+      done < publish.txt
+
+    # --- PUSH DISABLED: uncomment on whichever platform should publish ---
+    # (needs the CI/CD variable NUGET_USERNAME = your nuget.org profile name)
+    # - apt-get update && apt-get install -y jq
+    # - |
+    #   RESPONSE=$(curl -s -X POST "$NUGET_TOKEN_ENDPOINT" \
+    #     -H "Content-Type: application/json" \
+    #     -H "Authorization: Bearer $NUGET_ID_TOKEN" \
+    #     -d "{\"username\": \"$NUGET_USERNAME\", \"tokenType\": \"ApiKey\"}")
+    #   API_KEY=$(echo "$RESPONSE" | jq -r '.apiKey')
+    # - |
+    #   set -e
+    #   dotnet nuget push "./artifacts/*.nupkg" -s "$NUGET_SOURCE" -k "$API_KEY" --skip-duplicate
+
+    # --- Create publish tags on GitLab (needs masked CI/CD variable TAG_TOKEN) ---
+    # If GitLab is not the main repository, comment this out.
+    - |
+      set -e
+      REMOTE="https://oauth2:${TAG_TOKEN}@${CI_SERVER_HOST}/${CI_PROJECT_PATH}.git"
+      while IFS='|' read -r path id ver; do
+        tag="$(echo "$id" | sed 's/^@//; s#/#-#g')-v$ver"   # @scope/name -> scope-name (no effect on dotnet)
+        rc=0
+        git ls-remote --exit-code --tags "$REMOTE" "refs/tags/$tag" >/dev/null 2>&1 || rc=$?
+        if [ "$rc" = "0" ]; then
+          echo "Tag $tag already exists, skipping"
+        elif [ "$rc" = "2" ]; then
+          git tag "$tag"
+          git push "$REMOTE" "refs/tags/$tag"
+          echo "Created tag $tag"
+        else
+          echo "Could not check tag $tag (git exit code $rc); check TAG_TOKEN" >&2
+          exit 1
+        fi
+      done < publish.txt

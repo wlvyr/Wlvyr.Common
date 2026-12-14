@@ -1,0 +1,117 @@
+name: dotnet release
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  dotnet-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          
+          # add as many SDK as needed by your project. It might be one version per line
+          dotnet-version: |
+            10.0.x
+      
+      - run: dotnet restore
+      - run: dotnet build -c Release --no-restore
+      - run: dotnet test -c Release --no-build --filter "FullyQualifiedName!~Tests.Integration"
+
+  dotnet-detect:
+    needs: dotnet-test
+    runs-on: ubuntu-latest
+    outputs:
+      has_publish: ${{ steps.detect.outputs.has_publish }}
+      has_deploy: ${{ steps.detect.outputs.has_deploy }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+
+          # add as many SDK as needed by your project. It might be one version per line
+          dotnet-version: |
+            10.0.x
+
+      - id: detect
+        run: |
+          publish=$(bash scripts/dotnet-detect-releases.sh publish)
+          deploy=$(bash scripts/dotnet-detect-releases.sh deploy)   # asks this repository's git remote for deploy tags
+          echo "Packages to publish:"; echo "$publish"
+          echo "Applications to deploy:"; echo "$deploy"
+          if [ -n "$publish" ]; then
+            echo "has_publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_publish=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [ -n "$deploy" ]; then
+            echo "has_deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_deploy=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # ===== LIBRARY: publish (NuGet) =====
+  # Keep for libraries and "both". Delete for application-only repositories.
+  dotnet-publish:
+    needs: dotnet-detect
+    if: needs.detect.outputs.has_publish == 'true'
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      id-token: write
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+
+          # add as many SDK as needed by your project. It might be one version per line
+          dotnet-version: |
+            10.0.x
+
+      - name: Pack changed packages
+        run: |
+          bash scripts/dotnet-detect-releases.sh publish > publish.txt
+          while IFS='|' read -r path id ver; do
+            dotnet pack "$path" -c Release -o artifacts </dev/null
+          done < publish.txt
+
+      # --- PUSH DISABLED: uncomment on whichever platform should publish (GitHub or GitLab) ---
+      # On GitHub NUGET_USER has to be set as a secret under project > settings > environments > environment
+      - name: NuGet login (OIDC -> temp API key)
+        uses: NuGet/login@v1
+        id: login
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      - name: Push to nuget.org
+        run: >
+          dotnet nuget push "artifacts/*.nupkg"
+          --api-key ${{ steps.login.outputs.NUGET_API_KEY }}
+          --source https://api.nuget.org/v3/index.json
+          --skip-duplicate
+
+      # --- Create publish tags on GitHub ---
+      # Only do this if GitHub is the main repository (not a mirror).
+      # Uses the same tag name as the GitLab pipeline. Needs "contents: write" on this job.
+      # - name: Tag released commits
+      #   run: |
+      #     while IFS='|' read -r path id ver; do
+      #       tag="$(echo "$id" | sed 's/^@//; s#/#-#g')-v$ver"   # @scope/name -> scope-name (no effect on dotnet)
+      #       rc=0
+      #       git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1 || rc=$?
+      #       if [ "$rc" = "0" ]; then
+      #         echo "Tag $tag already exists, skipping"
+      #       elif [ "$rc" = "2" ]; then
+      #         git tag "$tag"
+      #         git push origin "refs/tags/$tag"
+      #         echo "Created tag $tag"
+      #       else
+      #         echo "Could not check tag $tag (git exit code $rc)" >&2
+      #         exit 1
+      #       fi
+      #     done < publish.txt

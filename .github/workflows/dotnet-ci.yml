@@ -1,4 +1,4 @@
-name: CI
+name: dotnet CI
 on:
   pull_request:
     branches: [develop, master]
@@ -6,12 +6,13 @@ on:
     branches: [develop]
 
 jobs:
-  test:
+  dotnet-test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
         with:
+          # add as many SDK as needed by your project. It might be one version per line
           dotnet-version: |
             10.0.x
       - run: dotnet restore
